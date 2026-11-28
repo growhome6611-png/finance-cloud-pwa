@@ -1,6 +1,7 @@
 const { parseCookies, cookie, config } = require('./_helpers');
 
 module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
   try {
     const cookies = parseCookies(req);
     const state = String(req.query?.state || '');
@@ -26,6 +27,8 @@ module.exports = async function handler(req, res) {
     const tj = await tr.json();
     if (!tr.ok || !tj.access_token) throw new Error(tj.error_description || tj.error || 'Không đổi được authorization code thành token.');
 
+    if (!String(tj.scope || '').split(/\s+/).includes('https://www.googleapis.com/auth/drive.file')) throw new Error('Chưa cấp quyền Google Drive. Hãy đăng nhập lại và chọn quyền Drive.');
+
     const ur = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
       headers: { Authorization: `Bearer ${tj.access_token}` },
     });
@@ -38,6 +41,7 @@ module.exports = async function handler(req, res) {
       cookie('g_oauth_state', '', { maxAge: 0 }),
     ];
     if (tj.refresh_token) setCookies.push(cookie('g_refresh', tj.refresh_token, { maxAge: 60 * 60 * 24 * 90 }));
+    else if (cookies.g_email !== user.email) setCookies.push(cookie('g_refresh', '', { maxAge: 0 }));
     res.setHeader('Set-Cookie', setCookies);
     res.writeHead(302, { Location: '/?drive_auth=1' });
     res.end();

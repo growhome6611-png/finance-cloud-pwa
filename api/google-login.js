@@ -1,4 +1,4 @@
-const { parseCookies, cookie, config, randomState } = require('./_helpers');
+const { cookie, config, randomState } = require('./_helpers');
 
 module.exports = async function handler(req, res) {
   try {
@@ -7,15 +7,11 @@ module.exports = async function handler(req, res) {
     const isSwitch = String(req.query?.switch || '') === '1';
     const cookies = [cookie('g_oauth_state', state, { maxAge: 600 })];
     if (isSwitch) {
-      const old = parseCookies(req);
-      const oldToken = old.g_refresh || old.g_access;
-      if (oldToken) {
-        try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(oldToken), { method:'POST' }); } catch (_) {}
-      }
       cookies.push(cookie('g_access', '', { maxAge: 0 }));
       cookies.push(cookie('g_refresh', '', { maxAge: 0 }));
       cookies.push(cookie('g_email', '', { maxAge: 0 }));
     }
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Set-Cookie', cookies);
     const p = new URLSearchParams({
       client_id: clientId,
@@ -23,7 +19,7 @@ module.exports = async function handler(req, res) {
       response_type: 'code',
       scope: 'openid email profile https://www.googleapis.com/auth/drive.file',
       access_type: 'offline',
-      include_granted_scopes: 'true',
+      include_granted_scopes: 'false',
       prompt: 'consent select_account',
       state,
     });

@@ -46,6 +46,7 @@ async function upload(token, folderId, fileId, payload) {
 }
 
 module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
   try {
     const cookies = parseCookies(req);
     if (!cookies.g_email) return res.status(401).json({ error: 'Chưa đăng nhập Google.' });

@@ -1,5 +1,6 @@
 const { parseCookies, clearAuthCookies } = require('./_helpers');
 module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
   const c = parseCookies(req);
   const token = c.g_refresh || c.g_access;
   if (token) {
