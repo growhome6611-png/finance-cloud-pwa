@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="app-locked amounts-hidden">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -15,16 +15,52 @@
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
+      .hidden { display: none !important; }
+      html.app-locked #financeApp { display: none !important; }
+      html:not(.app-locked) #privacyGate { display: none !important; }
+      #privacyGate { position: fixed; inset: 0; z-index: 99999; background: #f1f5f4; color: #17372d; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 20px; box-sizing: border-box; font: 15px system-ui, sans-serif; }
+      #privacyGate .gate-card { width: 100%; max-width: 380px; background: white; padding: 24px; border-radius: 20px; box-shadow: 0 10px 35px #17372d20; box-sizing: border-box; }
+      #privacyGate h2 { font-size: 22px; font-weight: 750; margin: 12px 0 6px; }
+      #privacyGate p { margin: 8px 0 16px; line-height: 1.5; }
+      #privacyGate label { display: block; font-weight: 600; margin: 12px 0 6px; }
+      #privacyGate input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #9caea7; border-radius: 9px; background: white; color: #17372d; font-size: 16px; }
+      #privacyGate button { width: 100%; padding: 13px; border: 0; border-radius: 9px; background: #047857; color: white; font-weight: 700; margin-top: 16px; }
+      #privacyGate button:disabled { opacity: .55; }
+      #privacyGate #privacyCancel { background: #e5e7eb; color: #17372d; }
+      #privacyGate #privacyError { color: #b91c1c; min-height: 1.3em; font-size: 13px; margin: 8px 0 0; }
+      html.amounts-hidden canvas { visibility: hidden !important; pointer-events: none !important; }
+      .privacy-chart { position: relative; }
+      html.amounts-hidden .privacy-chart::after { content: "Biểu đồ đang ẩn • Bấm biểu tượng mắt để xem"; position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #64748b; font-size: 12px; padding: 12px; pointer-events: none; }
+      html.amounts-hidden :is(#txAmount,#trfAmount,#debtAmount,#stockQty,#stockPrice,#stockCurrentMarketPrice,#cryptoQty,#cryptoPrice,#cryptoCurrentMarketPrice,.ocr-amount) { -webkit-text-security: disc; }
+      html.amounts-hidden #ocrRawWrap { display: none !important; }
       body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
     </style>
 </head>
 <body class="bg-gray-100 font-sans antialiased text-gray-800">
-    <div class="max-w-md mx-auto bg-white min-h-screen shadow-lg flex flex-col relative pb-20">
+    <div id="privacyGate" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+        <div class="gate-card">
+            <div aria-hidden="true" style="font-size:30px">&#128274;</div>
+            <h2 id="privacyTitle">Sổ Thu Chi &amp; Tài Chính</h2>
+            <p id="privacyDescription">Đang chuẩn bị khóa riêng tư...</p>
+            <form id="privacyForm">
+                <div id="privacyOldWrap" class="hidden"><label for="privacyOld">Mật khẩu hiện tại</label><input id="privacyOld" type="password" autocomplete="current-password" maxlength="128"></div>
+                <label id="privacyPasswordLabel" for="privacyPassword">Mật khẩu</label>
+                <input id="privacyPassword" type="password" required maxlength="128" autocomplete="current-password">
+                <div id="privacyConfirmWrap" class="hidden"><label for="privacyConfirm">Nhập lại mật khẩu</label><input id="privacyConfirm" type="password" maxlength="128" autocomplete="new-password"></div>
+                <p id="privacyError" role="alert"></p>
+                <button id="privacySubmit" type="submit" disabled>Mở khóa</button>
+                <button id="privacyCancel" type="button" class="hidden">Hủy</button>
+            </form>
+            <p style="font-size:12px;color:#64748b;margin-bottom:0">Khóa riêng trên thiết bị này, không phải mật khẩu Google. Không có khôi phục mật khẩu trong ứng dụng.</p>
+        </div>
+    </div>
+    <div id="financeApp" inert class="max-w-md mx-auto bg-white min-h-screen shadow-lg flex flex-col relative pb-20">
         <!-- Header -->
         <header class="bg-emerald-700 text-white p-4 sticky top-0 z-20 shadow">
             <div class="flex justify-between items-center mb-2">
-                <h1 class="text-base font-bold flex items-center gap-1.5"><i class="fa-solid fa-wallet"></i> Sổ Thu Chi & Tài Chính</h1>
-                <div class="flex gap-2 items-center">
+                <h1 class="text-sm font-bold flex items-center gap-1.5 min-w-0"><i class="fa-solid fa-wallet"></i> Sổ Thu Chi & Tài Chính</h1>
+                <div class="flex gap-1 items-center shrink-0">
+                    <button id="privacyLockBtn" onclick="lockFinance()" title="Khóa ứng dụng" aria-label="Khóa ứng dụng" class="bg-emerald-600 px-2.5 py-2 rounded text-xs"><i class="fa-solid fa-lock" aria-hidden="true"></i></button>
                     <button onclick="exportData()" title="Xuất dữ liệu" class="bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 rounded text-xs"><i class="fa-solid fa-download"></i></button>
                     <button onclick="document.getElementById('importFile').click()" title="Nhập dữ liệu" class="bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 rounded text-xs"><i class="fa-solid fa-upload"></i></button>
                     <input type="file" id="importFile" class="hidden" onchange="importData(event)">
@@ -36,7 +72,10 @@
             </button>
             <!-- Tổng quan số dư -->
             <div class="bg-emerald-800/60 rounded-xl p-3 backdrop-blur-sm">
-                <p class="text-xs text-emerald-200">Tổng tài sản ròng (Net Worth)</p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs text-emerald-200">Tổng tài sản ròng (Net Worth)</p>
+                    <button id="privacyEyeBtn" type="button" onclick="toggleAmounts()" aria-pressed="true" aria-label="Hiện số tiền" title="Hiện số tiền" class="flex items-center gap-1 text-xs bg-emerald-700 rounded-lg px-2.5 py-1.5"><i id="privacyEyeIcon" class="fa-solid fa-eye-slash" aria-hidden="true"></i><span id="privacyEyeText">Hiện</span></button>
+                </div>
                 <h2 id="totalNetWorth" class="text-2xl font-extrabold tracking-tight">0 đ</h2>
                 <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-emerald-600/50 text-xs">
                     <div><span class="text-emerald-300">Tiền mặt/Bank:</span> <span id="summaryLiquid" class="font-bold">0 đ</span></div>
@@ -105,7 +144,7 @@
                 <!-- Biểu đồ thu chi -->
                 <div class="bg-white p-3 rounded-xl border shadow-sm">
                     <h3 class="text-xs font-bold text-gray-600 mb-1 text-center">Tỷ trọng Thu - Chi - Còn lại</h3>
-                    <div class="w-full h-40 flex justify-center"><canvas id="statementPieChart"></canvas></div>
+                    <div class="privacy-chart w-full h-40 flex justify-center"><canvas id="statementPieChart"></canvas></div>
                 </div>
 
                 <div class="flex gap-2">
@@ -246,23 +285,23 @@
                         </div>
                         <button id="financeDrillBackBtn" onclick="closeFinanceDrilldown()" class="hidden shrink-0 bg-gray-100 text-gray-600 px-2 py-1 rounded text-[10px] font-bold"><i class="fa-solid fa-arrow-left mr-1"></i>Quay lại</button>
                     </div>
-                    <div class="w-full h-64"><canvas id="financeInteractiveChart"></canvas></div>
+                    <div class="privacy-chart w-full h-64"><canvas id="financeInteractiveChart"></canvas></div>
                     <div id="financeChartSummary" class="mt-2 text-[11px] text-gray-500"></div>
                 </div>
 
                 <div id="financeDrilldownCard" class="hidden bg-white p-3 rounded-xl border shadow-sm">
                     <h3 id="financeDrilldownTitle" class="text-xs font-bold text-gray-700 mb-2">Chi tiết</h3>
-                    <div class="w-full h-56"><canvas id="financeDrilldownChart"></canvas></div>
+                    <div class="privacy-chart w-full h-56"><canvas id="financeDrilldownChart"></canvas></div>
                     <div id="financeDrilldownList" class="mt-3 space-y-1.5 max-h-64 overflow-y-auto"></div>
                 </div>
 
                 <div class="bg-white p-3 rounded-xl border shadow-sm">
                     <h3 class="text-xs font-bold text-gray-600 mb-2 text-center">Biến động Tài sản Ròng (Net Worth)</h3>
-                    <div class="w-full h-48 flex justify-center"><canvas id="netWorthChart"></canvas></div>
+                    <div class="privacy-chart w-full h-48 flex justify-center"><canvas id="netWorthChart"></canvas></div>
                 </div>
                 <div class="bg-white p-3 rounded-xl border shadow-sm">
                     <h3 class="text-xs font-bold text-gray-600 mb-2 text-center">Phân bổ Cơ cấu Tài sản Hiện tại</h3>
-                    <div class="w-full h-48 flex justify-center"><canvas id="assetAllocationChart"></canvas></div>
+                    <div class="privacy-chart w-full h-48 flex justify-center"><canvas id="assetAllocationChart"></canvas></div>
                 </div>
             </section>
         </main>
@@ -365,6 +404,7 @@
                     </div>
                     <button onclick="syncNow()" class="w-full bg-indigo-600 text-white py-2 rounded-lg font-bold"><i class="fa-solid fa-rotate mr-1"></i> Đồng bộ thông minh</button>
                     <button onclick="exportData()" class="w-full bg-blue-600 text-white py-2 rounded-lg font-bold"><i class="fa-solid fa-download mr-1"></i> Sao lưu JSON</button>
+                    <button onclick="changeFinancePassword()" class="w-full bg-gray-100 text-gray-800 py-2 rounded-lg font-bold"><i class="fa-solid fa-key mr-1"></i> Đổi mật khẩu khóa ứng dụng</button>
                     <button id="loginFromPanelBtn" onclick="showLogin()" class="w-full bg-gray-800 text-white py-2 rounded-lg font-bold">Đăng nhập</button>
                     <button id="switchAccountBtn" onclick="switchAccount()" class="w-full bg-amber-100 text-amber-800 py-2 rounded-lg font-bold hidden"><i class="fa-solid fa-user-gear mr-1"></i> Đăng nhập bằng tài khoản khác</button>
                     <button id="logoutBtn" onclick="signOutUser()" class="w-full bg-gray-200 text-gray-700 py-2 rounded-lg font-bold hidden"><i class="fa-solid fa-right-from-bracket mr-1"></i> Đăng xuất</button>
@@ -574,6 +614,134 @@
 
     <!-- JavaScript Logic -->
     <script>
+
+        const privacyKey = 'finance_privacy_v18';
+        const privacyAttemptsKey = 'finance_privacy_attempts_v18';
+        let amountsHidden = true;
+        let privacyMode = 'unlock';
+        let privacyBusy = false;
+        let financeStarted = false;
+        let financeLocked = true;
+        const pe = id => document.getElementById(id);
+        function readPrivacyRecord() {
+            const raw = localStorage.getItem(privacyKey);
+            if (!raw) return null;
+            const rec = JSON.parse(raw);
+            if (rec.version !== 1 || !/^[0-9a-f]{32}$/.test(rec.salt) || !/^[0-9a-f]{64}$/.test(rec.hash)) throw new Error('Thông tin khóa không hợp lệ.');
+            return rec;
+        }
+        const hex = bytes => Array.from(bytes, x=>x.toString(16).padStart(2,'0')).join('');
+        async function passwordHash(password, salt) {
+            const bytes = Uint8Array.from(salt.match(/../g), x=>parseInt(x,16));
+            const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+            return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes,iterations:600000},key,256)));
+        }
+        async function storePassword(password) {
+            const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+            const hash = await passwordHash(password,salt);
+            localStorage.setItem(privacyKey,JSON.stringify({version:1,salt,hash}));
+            localStorage.removeItem(privacyAttemptsKey);
+        }
+        function readAttempts() {
+            try { return JSON.parse(localStorage.getItem(privacyAttemptsKey)) || {count:0,until:0}; }
+            catch (_) { return {count:0,until:0}; }
+        }
+        async function verifyPassword(password) {
+            const attempt = readAttempts();
+            if (attempt.until > Date.now()) throw new Error('Thử lại sau '+Math.ceil((attempt.until-Date.now())/1000)+' giây.');
+            const rec = readPrivacyRecord();
+            if (!rec) throw new Error('Chưa có mật khẩu.');
+            const hash = await passwordHash(password,rec.salt);
+            let diff = 0; for(let i=0;i<hash.length;i++) diff |= hash.charCodeAt(i)^rec.hash.charCodeAt(i);
+            if (diff === 0) { localStorage.removeItem(privacyAttemptsKey); return true; }
+            const count = (attempt.count||0)+1;
+            localStorage.setItem(privacyAttemptsKey,JSON.stringify({count:count>=5?0:count,until:count>=5?Date.now()+30000:0}));
+            throw new Error(count>=5?'Sai 5 lần. Vui lòng thử lại sau 30 giây.':'Mật khẩu không đúng.');
+        }
+        function renderPrivacyGate(mode) {
+            privacyMode=mode;
+            const setup=mode==='setup', change=mode==='change';
+            pe('privacyTitle').textContent=setup?'Tạo mật khẩu ứng dụng':change?'Đổi mật khẩu':'Sổ Thu Chi & Tài Chính';
+            pe('privacyDescription').textContent=setup?'Tạo mật khẩu tối thiểu 6 ký tự để bảo vệ màn hình tài chính.':change?'Xác nhận mật khẩu hiện tại và nhập mật khẩu mới.':'Nhập mật khẩu để xem dữ liệu tài chính.';
+            pe('privacyOldWrap').classList.toggle('hidden',!change);
+            pe('privacyOld').required=change;
+            pe('privacyConfirmWrap').classList.toggle('hidden',!setup&&!change);
+            pe('privacyConfirm').required=setup||change;
+            pe('privacyPasswordLabel').textContent=setup||change?'Mật khẩu mới':'Mật khẩu';
+            pe('privacyPassword').autocomplete=setup||change?'new-password':'current-password';
+            pe('privacyPassword').minLength=setup||change?6:1;
+            pe('privacySubmit').textContent=setup?'Tạo mật khẩu và mở ứng dụng':change?'Lưu mật khẩu mới':'Mở khóa';
+            pe('privacySubmit').disabled=privacyBusy;
+            pe('privacyCancel').classList.toggle('hidden',!change);
+            pe('privacyForm').reset(); pe('privacyError').textContent='';
+            if (document.visibilityState==='visible') (change?pe('privacyOld'):pe('privacyPassword')).focus({preventScroll:true});
+        }
+        function setAmountsHidden(hidden, refresh=true) {
+            amountsHidden=hidden;
+            document.documentElement.classList.toggle('amounts-hidden',hidden);
+            pe('privacyEyeBtn').setAttribute('aria-pressed',String(hidden));
+            pe('privacyEyeBtn').setAttribute('aria-label',hidden?'Hiện số tiền':'Ẩn số tiền');
+            pe('privacyEyeBtn').title=hidden?'Hiện số tiền':'Ẩn số tiền';
+            pe('privacyEyeIcon').className='fa-solid '+(hidden?'fa-eye-slash':'fa-eye');
+            pe('privacyEyeText').textContent=hidden?'Hiện':'Ẩn';
+            if(refresh&&financeStarted) {
+                const drill=financeCurrentDrill;
+                updateAllUI();
+                if(drill) openFinanceDrilldown(drill.label,drill.metric);
+            }
+        }
+        function toggleAmounts() { if(!financeLocked) setAmountsHidden(!amountsHidden); }
+        function lockFinance(mode) {
+            financeLocked=true;
+            document.documentElement.classList.add('app-locked');
+            pe('financeApp').inert=true;
+            setAmountsHidden(true,false);
+            try { renderPrivacyGate(mode==='change'?'change':readPrivacyRecord()?'unlock':'setup'); }
+            catch(e) { pe('privacyError').textContent=e.message; pe('privacySubmit').disabled=true; }
+        }
+        function changeFinancePassword() { if(!financeLocked) { closeAccountPanel(); lockFinance('change'); } }
+        async function unlockFinance() {
+            if(document.visibilityState==='hidden') { lockFinance(); return; }
+            financeLocked=false;
+            // Render with amounts masked before removing the opaque gate.
+            setAmountsHidden(true,false);
+            const first=!financeStarted;
+            if(first) { financeStarted=true; initApp(); } else { setAmountsHidden(true); }
+            pe('privacyForm').reset();
+            pe('privacyError').textContent='';
+            pe('financeApp').inert=false;
+            document.documentElement.classList.remove('app-locked');
+            if(first) await initCloud();
+        }
+        async function submitPrivacy(e) {
+            e.preventDefault(); if(privacyBusy) return;
+            const mode=privacyMode, pwd=pe('privacyPassword').value, old=pe('privacyOld').value, confirm=pe('privacyConfirm').value;
+            privacyBusy=true; pe('privacySubmit').disabled=true; pe('privacyError').textContent='';
+            try {
+                if(!window.isSecureContext || !crypto.subtle) throw new Error('Cần mở ứng dụng bằng HTTPS để sử dụng khóa mật khẩu.');
+                if(mode==='unlock') await verifyPassword(pwd);
+                else {
+                    if(pwd.length<6) throw new Error('Mật khẩu cần tối thiểu 6 ký tự.');
+                    if(pwd!==confirm) throw new Error('Hai mật khẩu không khớp.');
+                    if(mode==='change') await verifyPassword(old);
+                    else if(readPrivacyRecord()) throw new Error('Mật khẩu đã tồn tại. Hãy tải lại ứng dụng.');
+                    await storePassword(pwd);
+                }
+                await unlockFinance();
+            } catch(err) { pe('privacyError').textContent=err.message||'Không thể mở khóa.'; }
+            finally { privacyBusy=false; pe('privacySubmit').disabled=false; }
+        }
+        function setupPrivacy() {
+            pe('privacyForm').addEventListener('submit',submitPrivacy);
+            pe('privacyCancel').addEventListener('click',()=>{ if(!privacyBusy) { renderPrivacyGate('unlock'); } });
+            lockFinance();
+        }
+        // Every page launch or return from another app needs the local password.
+        document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'&&!financeLocked) lockFinance(); });
+        window.addEventListener('pagehide',()=>{ if(!financeLocked) lockFinance(); });
+        window.addEventListener('pageshow',e=>{ if(e.persisted) lockFinance(); });
+        window.addEventListener('storage',e=>{ if(e.key===privacyKey||e.key===null) lockFinance(); });
+
         const DEFAULT_DB = {
             accounts: ['Tiền mặt', 'Techcombank', 'MB Bank', 'Ví MoMo', 'TK Chứng khoán', 'Ví Crypto'],
             categories: {
@@ -1295,6 +1463,7 @@
         }
 
         function formatMoney(amount) {
+            if (amountsHidden) return '••••••';
             return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
         }
 
@@ -1656,6 +1825,7 @@
         }
 
         function renderStatementPieChart() {
+            if (typeof Chart === "undefined") return;
             let filtered = getFilteredTransactions();
             let totalInc = 0;
             let totalExp = 0;
@@ -1814,14 +1984,14 @@
                 html += `
                     <div onclick="openStockModal('TRADE', '${p.symbol}')" class="bg-white p-2.5 rounded-lg border shadow-sm flex justify-between items-center text-xs cursor-pointer active:bg-gray-50">
                         <div>
-                            <span class="font-extrabold text-blue-700 text-sm">${p.symbol}</span> - SL: <strong>${p.qty.toLocaleString()}</strong><br>
+                            <span class="font-extrabold text-blue-700 text-sm">${p.symbol}</span> - SL: <strong>${amountsHidden ? "••••" : p.qty.toLocaleString()}</strong><br>
                             <span class="text-gray-500">Giá vốn: ${formatMoney(p.avgPrice)} | Hiện tại: ${formatMoney(p.currentPrice)}</span><br>
                             <span class="text-[10px] text-gray-400">Mua: ${p.buyDate || 'N/A'} | Cập nhật: ${p.updateDate || 'N/A'}</span>
                         </div>
                         <div class="text-right flex items-center gap-2">
                             <div>
                                 <span class="font-bold text-sm">${formatMoney(val)}</span><br>
-                                <span class="font-semibold ${itemPnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${itemPnl >= 0 ? '+' : ''}${formatMoney(itemPnl)} (${itemPnlPct.toFixed(2)}%)</span>
+                                <span class="font-semibold ${itemPnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${itemPnl >= 0 ? '+' : ''}${formatMoney(itemPnl)} (${amountsHidden ? "••••" : itemPnlPct.toFixed(2)+"%"})</span>
                             </div>
                             <button onclick="deleteStock('${p.symbol}', event)" class="text-gray-300 hover:text-rose-500 p-1"><i class="fa-solid fa-trash"></i></button>
                         </div>
@@ -1958,7 +2128,7 @@
                 html += `
                     <div onclick="openCryptoModal('TRADE', '${p.symbol}')" class="bg-white p-2.5 rounded-lg border shadow-sm flex justify-between items-center text-xs cursor-pointer active:bg-gray-50">
                         <div>
-                            <span class="font-extrabold text-amber-700 text-sm">${p.symbol}</span> - SL: <strong>${p.qty}</strong><br>
+                            <span class="font-extrabold text-amber-700 text-sm">${p.symbol}</span> - SL: <strong>${amountsHidden ? "••••" : p.qty}</strong><br>
                             <span class="text-gray-500">Giá vốn: ${formatMoney(p.avgPrice)}</span><br>
                             <span class="text-[10px] text-gray-400">Mua: ${p.buyDate || 'N/A'} | Cập nhật: ${p.updateDate || 'N/A'}</span>
                         </div>
@@ -2173,6 +2343,7 @@
         }
 
         function compactMoney(v) {
+            if (amountsHidden) return "••••";
             if(Math.abs(v)>=1e9) return (v/1e9).toFixed(v%1e9?1:0)+' tỷ';
             if(Math.abs(v)>=1e6) return (v/1e6).toFixed(v%1e6?1:0)+' tr';
             if(Math.abs(v)>=1e3) return (v/1e3).toFixed(v%1e3?0:0)+'k';
@@ -2214,6 +2385,7 @@
         }
 
         function renderFinanceInteractiveChart() {
+            if (typeof Chart === "undefined") return;
             const canvas=document.getElementById('financeInteractiveChart');
             if(!canvas) return;
             const metric=document.getElementById('financeAnalyticsMetric')?.value || 'EXPENSE';
@@ -2337,6 +2509,7 @@
         }
 
         function renderAnalyticsCharts() {
+            if (typeof Chart === "undefined") return;
             renderFinanceInteractiveChart();
             let sortedTx = [...db.transactions].sort((a,b) => new Date(a.date) - new Date(b.date));
             let runningNet = 0;
@@ -2387,11 +2560,8 @@
 
         window.addEventListener('online', () => { if(currentUser) smartSync(false); });
         window.addEventListener('offline', () => setSyncState('Ngoại tuyến', false));
-        window.addEventListener('load', async () => {
-            initApp();
-            if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(console.error);
-            await initCloud();
-        });
+        setupPrivacy();
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js', {updateViaCache:'none'}).catch(console.error);
     </script>
 </body>
 </html>
